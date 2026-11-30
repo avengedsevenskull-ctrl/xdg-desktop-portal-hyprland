@@ -936,7 +936,11 @@ sdbus::UnixFd CRemoteDesktopPortal::onConnectToEIS(sdbus::ObjectPath sessionHand
     // Register the EIS fd with PortalManager's poll loop
     g_pPortalManager->addFdToEventLoop(PSESSION->eisFd, POLLIN, [this] { processEISEvents(); });
 
-    return sdbus::UnixFd{clientFd};
+    // UnixFd{fd} runs checkedDup(), and the D-Bus reply owns only the duplicate:
+    // the original would stay open forever, leaking one socket per session until
+    // the backend hits RLIMIT_NOFILE and eis_backend_fd_add_client fails with
+    // EMFILE. Hand ownership over instead.
+    return sdbus::UnixFd{clientFd, sdbus::adopt_fd};
 }
 
 // ─── Input notification handlers ─────────────────────────────────
