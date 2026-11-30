@@ -993,7 +993,7 @@ void CRemoteDesktopPortal::onNotifyPointerAxis(sdbus::ObjectPath sessionHandle, 
     uint32_t time = currentTimeMs();
     if (dy != 0.0) {
         PSESSION->virtualPointer->sendAxisSource(2);
-        PSESSION->virtualPointer->sendAxis(time, 0, wl_fixed_from_double(-dy));
+        PSESSION->virtualPointer->sendAxis(time, 0, wl_fixed_from_double(dy));
         PSESSION->axisActiveY = true;
     }
     if (dx != 0.0) {
@@ -1025,8 +1025,6 @@ void CRemoteDesktopPortal::onNotifyPointerAxisDiscrete(sdbus::ObjectPath session
     }
 
     uint32_t time = currentTimeMs();
-    if (axis == 0)
-        steps = -steps;
     PSESSION->virtualPointer->sendAxisSource(0);
     PSESSION->virtualPointer->sendAxisDiscrete(time, axis, wl_fixed_from_int(steps * 15), steps);
     PSESSION->virtualPointer->sendFrame();
@@ -1213,13 +1211,18 @@ void CRemoteDesktopPortal::processEISEvents() {
                     }
                     break;
                 }
+                // libei/EIS scroll deltas use the same sign convention as
+                // wl_pointer (positive is down/right) and receivers such as
+                // mutter pass them through unchanged. Deskflow already negates
+                // the wheel before handing it to libei, so negating again here
+                // made the vertical wheel scroll backwards on every client.
                 case EIS_EVENT_SCROLL_DELTA: {
                     if (s->virtualPointer) {
                         double dx = eis_event_scroll_get_dx(event);
                         double dy = eis_event_scroll_get_dy(event);
                         if (dy != 0.0) {
                             s->virtualPointer->sendAxisSource(2);
-                            s->virtualPointer->sendAxis(time, 0, wl_fixed_from_double(-dy));
+                            s->virtualPointer->sendAxis(time, 0, wl_fixed_from_double(dy));
                         }
                         if (dx != 0.0) {
                             s->virtualPointer->sendAxisSource(2);
@@ -1237,7 +1240,7 @@ void CRemoteDesktopPortal::processEISEvents() {
                         s->discreteScrollX %= 120;
                         s->discreteScrollY %= 120;
                         if (STEPSY != 0) {
-                            const int32_t VERTICALSTEPS = -STEPSY;
+                            const int32_t VERTICALSTEPS = STEPSY;
                             s->virtualPointer->sendAxisSource(0);
                             s->virtualPointer->sendAxisDiscrete(time, 0, wl_fixed_from_int(VERTICALSTEPS * 15), VERTICALSTEPS);
                         }
